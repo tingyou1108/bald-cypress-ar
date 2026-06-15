@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>落羽松 3D AR 互動體驗工坊 - 大葉大學期末成果</title>
+    <!-- Premium Fonts and Tailwind CSS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        forest: '#1a3d22',
+                        terracotta: '#b04a37',
+                        sand: '#faf8f5',
+                        ochre: '#e67e22',
+                    },
+                    fontFamily: {
+                        serif: ['Noto Serif TC', 'serif'],
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f1c12;
+            color: #faf8f5;
+            overflow-x: hidden;
+        }
+        /* Custom styled Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(250, 248, 245, 0.2);
+            height: 8px;
+            border-radius: 4px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #b04a37;
+            cursor: pointer;
+            transition: transform 0.15s ease-in-out;
+            box-shadow: 0 0 10px rgba(176, 74, 55, 0.5);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        /* Custom scrollbar for control drawers */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(26, 61, 34, 0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(176, 74, 55, 0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(176, 74, 55, 0.5);
+        }
+        /* Glassmorphism effects */
+        .glass-panel {
+            background: rgba(26, 61, 34, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(250, 248, 245, 0.1);
+        }
+    </style>
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="relative min-h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Webcam Background Container for Web AR Simulation -->
+    <video id="webcam" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover z-0"></video>
+
+    <!-- Left Sidebar: Multi-modal Controller Panel -->
+    <div class="glass-panel w-full md:w-[450px] z-10 flex flex-col justify-between p-6 md:h-screen overflow-y-auto shadow-2xl relative">
+        
+        <!-- Header & Branding -->
+        <div>
+            <div class="flex items-center gap-3 mb-2">
+                <span class="bg-terracotta text-sand text-xs font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                    大葉大學 期末專案作品
+                </span>
+                <span id="ar-active-badge" class="hidden bg-emerald-600 text-sand text-xs font-bold px-2.5 py-1 rounded-full animate-pulse">
+                    AR MODE ACTIVE
+                </span>
+            </div>
+            <h1 class="font-serif text-3xl font-extrabold tracking-wide text-sand mb-1">落羽松 3D AR 探索</h1>
+            <p class="text-xs text-stone-300 font-light leading-relaxed mb-6">
+                多模態資訊系統導論成果展 | 授課老師：陳縣綉 教授
+            </p>
+
+            <hr class="border-stone-700/50 mb-6">
+
+            <!-- Season Slider Tool -->
+            <div class="mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="text-sm font-medium flex items-center gap-2">
+                        <i class="fa-solid fa-cloud-sun text-ochre"></i> 四季動態演變
+                    </label>
+                    <span id="season-label" class="text-sm font-semibold text-terracotta bg-sand/10 px-2.5 py-0.5 rounded-md font-serif">
+                        翠綠盛夏
+                    </span>
+                </div>
+                <input id="season-slider" type="range" min="0" max="100" value="33" class="w-full cursor-pointer">
+                <div class="flex justify-between text-[11px] text-stone-400 mt-2 px-1">
+                    <span>春芽嫩綠</span>
+                    <span>翠綠盛夏</span>
+                    <span>金秋銅黃</span>
+                    <span>枯落紅褐</span>
+                </div>
+            </div>
+
+            <!-- AR Camera Toggle -->
+            <div class="mb-6">
+                <h3 class="text-sm font-medium mb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-terracotta"></i> Web-AR 實境整合
+                </h3>
+                <button id="btn-ar-toggle" class="w-full py-3 px-4 rounded-xl font-medium transition duration-300 flex items-center justify-center gap-2 bg-terracotta hover:bg-red-700 text-sand shadow-lg hover:shadow-red-900/30">
+                    <i class="fa-solid fa-mobile-screen-button text-lg"></i>
+                    <span>啟動相機 AR 投影</span>
+                </button>
+                <p class="text-[11px] text-stone-400 mt-2 leading-relaxed">
+                    *點擊以開啟您的相機，將 3D 落羽松模型重疊放置於周圍環境中，模擬實境感受。
+                </p>
+            </div>
+
+            <!-- Classical Poem & Audio synthesis -->
+            <div class="mb-6 p-4 rounded-xl bg-forest/40 border border-stone-700/50 relative overflow-hidden">
+                <div class="absolute -right-6 -bottom-6 text-stone-600/20 text-6xl font-serif">詩</div>
+                <h3 class="text-xs font-semibold text-ochre tracking-widest uppercase mb-2">蘇軾風格古典朗讀</h3>
+                <p id="poem-content" class="font-serif text-lg text-sand tracking-wide mb-3 leading-relaxed">
+                    溪畔落羽拂微風，<br>冬來杉松赭赭紅。<br>膝根凌波奇境在，<br>靜謐周到點秋空。
+                </p>
+                <div class="flex gap-2">
+                    <button id="btn-play-speech" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-sand/10 hover:bg-sand/20 transition flex items-center justify-center gap-1.5 border border-sand/10">
+                        <i class="fa-solid fa-volume-high"></i> 詩詞朗誦 (TTS)
+                    </button>
+                    <button id="btn-play-wind" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-sand/10 hover:bg-sand/20 transition flex items-center justify-center gap-1.5 border border-sand/10">
+                        <i class="fa-solid fa-wind"></i> 禪意松濤風聲
+                    </button>
+                </div>
+            </div>
+
+            <!-- Custom Interactive Controls Guide -->
+            <div class="mb-6">
+                <h3 class="text-xs font-semibold text-stone-400 tracking-wider uppercase mb-2">3D 操作說明</h3>
+                <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div class="p-2 rounded-lg bg-stone-800/50 border border-stone-700/40">
+                        <i class="fa-solid fa-arrows-spin text-stone-400 mb-1 block"></i>
+                        <span>按住左鍵旋轉</span>
+                    </div>
+                    <div class="p-2 rounded-lg bg-stone-800/50 border border-stone-700/40">
+                        <i class="fa-solid fa-magnifying-glass-plus text-stone-400 mb-1 block"></i>
+                        <span>滾輪縮放視角</span>
+                    </div>
+                    <div class="p-2 rounded-lg bg-stone-800/50 border border-stone-700/40">
+                        <i class="fa-solid fa-arrows-up-down-left-right text-stone-400 mb-1 block"></i>
+                        <span>按住右鍵平移</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer: Real-time Live QR Generator & Student Info -->
+        <div class="mt-4 pt-4 border-t border-stone-700/50">
+            <div class="bg-sand p-4 rounded-xl flex items-center gap-4 shadow-inner text-stone-900">
+                <div class="relative flex-shrink-0 w-24 h-24 bg-white p-1 rounded-lg border border-stone-200">
+                    <img id="qr-code-img" class="w-full h-full object-contain" alt="QR Code" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&color=26-61-34&bgcolor=faf8f5&data=https://www.dayeh.edu.tw">
+                </div>
+                <div class="flex-grow">
+                    <h4 class="font-bold text-xs text-forest uppercase tracking-wide">掃描即刻在手機看 3D</h4>
+                    <p class="text-[10px] text-stone-500 leading-tight mt-1 mb-2">
+                        將此網址部署至您的伺服器，並於下方輸入網址以即時更新簡報展示專屬 QR Code：
+                    </p>
+                    <input id="qr-url-input" type="text" class="w-full text-[10px] p-1.5 rounded border border-stone-300 focus:outline-none focus:border-terracotta bg-stone-50 font-mono" placeholder="輸入專案實境網址">
+                </div>
+            </div>
+            
+            <div class="flex justify-between items-center text-[10px] text-stone-400 mt-4 px-1">
+                <div>大葉大學 資訊工程學系</div>
+                <div>林庭右 &amp; 吳乙忠 敬製</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Right Side / Full screen Area: ThreeJS WebGL 3D Canvas -->
+    <div class="flex-grow h-screen relative z-0">
+        <!-- Overlay HUD: Interactive Quick Specs -->
+        <div class="absolute top-6 right-6 z-10 flex flex-col gap-3 items-end pointer-events-none">
+            <div class="glass-panel p-3 rounded-xl shadow-lg flex items-center gap-3">
+                <div class="w-3 h-3 rounded-full bg-orange-500 animate-pulse"></div>
+                <div class="text-right">
+                    <span class="text-[10px] block text-stone-400">當前生境狀態</span>
+                    <span id="hud-status" class="text-xs font-bold">Taxodium distichum (生長期)</span>
+                </div>
+            </div>
+            <div class="glass-panel p-3 rounded-xl shadow-lg flex items-center gap-3">
+                <i class="fa-solid fa-leaf text-terracotta text-lg"></i>
+                <div class="text-right">
+                    <span class="text-[10px] block text-stone-400">特徵器官</span>
+                    <span class="text-xs font-bold">突出呼吸膝根 (Knee Root)</span>
+                </div>
+            </div>
+        </div>
+
+        <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+    </div>
+
+    <!-- Custom In-App Notification System -->
+    <div id="toast-message" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-forest border border-terracotta text-sand px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+            <i id="toast-icon" class="fa-solid fa-info-circle text-terracotta"></i>
+            <span id="toast-text" class="text-sm font-medium">提示訊息</span>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const seasonSlider = document.getElementById('season-slider');
+        const seasonLabel = document.getElementById('season-label');
+        const hudStatus = document.getElementById('hud-status');
+        const qrUrlInput = document.getElementById('qr-url-input');
+        const qrCodeImg = document.getElementById('qr-code-img');
+        const btnArToggle = document.getElementById('btn-ar-toggle');
+        const btnPlaySpeech = document.getElementById('btn-play-speech');
+        const btnPlayWind = document.getElementById('btn-play-wind');
+        const webcam = document.getElementById('webcam');
+        const arActiveBadge = document.getElementById('ar-active-badge');
+        const toast = document.getElementById('toast-message');
+        const toastText = document.getElementById('toast-text');
+        const toastIcon = document.getElementById('toast-icon');
+
+        // Initial setup for the QR code to use the current window's URL
+        const defaultUrl = window.location.href;
+        qrUrlInput.value = defaultUrl;
+        updateQrCode(defaultUrl);
+
+        // Update QR code helper
+        function updateQrCode(url) {
+            const api = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=26-61-34&bgcolor=faf8f5&data=${encodeURIComponent(url)}`;
+            qrCodeImg.src = api;
+        }
+
+        // Live track QR input change
+        qrUrlInput.addEventListener('input', (e) => {
+            updateQrCode(e.target.value || window.location.href);
+        });
+
+        // Toast Notification helper
+        function showNotification(message, iconClass = "fa-info-circle") {
+            toastText.textContent = message;
+            toastIcon.className = `fa-solid ${iconClass} text-terracotta text-lg`;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        let audioCtx = null;
+        let windNoiseSource = null;
+        let windGainNode = null;
+
+        // Classical Poetry Speech Playback (Text to Speech)
+        btnPlaySpeech.addEventListener('click', () => {
+            if ('speechSynthesis' in window) {
+                // Cancel existing speech first
+                window.speechSynthesis.cancel();
+                
+                const textToSpeak = "溪畔落羽拂微風，冬來杉松赭赭紅。膝根凌波奇境在，靜謐周到點秋空。";
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                utterance.lang = 'zh-TW';
+                utterance.rate = 0.82; // Calm, slow scholarly pacing
+                utterance.pitch = 0.95; // Slightly lower pitch for mature, dramatic presence
+                
+                window.speechSynthesis.speak(utterance);
+                showNotification("正在以古典文人腔調朗讀落羽松之詩...", "fa-volume-high");
+            } else {
+                showNotification("您的瀏覽器不支援 Speech Synthesis API 語音合成", "fa-triangle-exclamation");
+            }
+        });
+
+        // Web Audio Procedural Zen Wind Synthesizer
+        btnPlayWind.addEventListener('click', () => {
+            if (audioCtx) {
+                // Toggle off
+                audioCtx.close();
+                audioCtx = null;
+                btnPlayWind.innerHTML = `<i class="fa-solid fa-wind"></i> 禪意松濤風聲`;
+                showNotification("松濤背景風聲已關閉");
+                return;
+            }
+
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // 1. Generate White/Pink Noise for wind blowing
+                const bufferSize = 2 * audioCtx.sampleRate;
+                const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                
+                // Simple Filter for pink noise approximation
+                let b0, b1, b2, b3, b4, b5, b6;
+                b0 = b1 = b2 = b3 = b4 = b5 = b6 = 0.0;
+                for (let i = 0; i < bufferSize; i++) {
+                    let white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+                    output[i] *= 0.11; // rescue clipping
+                    b6 = white * 0.115926;
+                }
+
+                windNoiseSource = audioCtx.createBufferSource();
+                windNoiseSource.buffer = noiseBuffer;
+                windNoiseSource.loop = true;
+
+                // 2. Modulate sound with lowpass filter
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 350;
+                filter.Q.value = 1.5;
+
+                // 3. Create LFO for dynamic wind gust oscillations
+                const lfo = audioCtx.createOscillator();
+                lfo.frequency.value = 0.15; // slow breath cycle
+                
+                const lfoGain = audioCtx.createGain();
+                lfoGain.gain.value = 150; // bounds frequency variation
+
+                // Gain control node
+                windGainNode = audioCtx.createGain();
+                windGainNode.gain.value = 0.25; // Gentle ambient sound volume
+
+                // Connect graph
+                lfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+                
+                windNoiseSource.connect(filter);
+                filter.connect(windGainNode);
+                windGainNode.connect(audioCtx.destination);
+
+                lfo.start();
+                windNoiseSource.start();
+
+                btnPlayWind.innerHTML = `<i class="fa-solid fa-circle-stop text-red-500 animate-spin"></i> 停止播放風聲`;
+                showNotification("落羽松溪畔微風，古琴意境啟動...", "fa-wind");
+
+            } catch(e) {
+                showNotification("音訊初始化失敗: " + e.message, "fa-triangle-exclamation");
+            }
+        });
+
+        let arActive = false;
+        let webcamStream = null;
+
+        btnArToggle.addEventListener('click', async () => {
+            if (!arActive) {
+                // Request camera permission
+                try {
+                    webcamStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: "environment" }
+                    });
+                    webcam.srcObject = webcamStream;
+                    webcam.classList.remove('hidden');
+                    arActiveBadge.classList.remove('hidden');
+                    renderer.setClearColor(0x000000, 0); // Make canvas background completely transparent
+                    scene.background = null;
+                    
+                    arActive = true;
+                    btnArToggle.innerHTML = `<i class="fa-solid fa-camera-rotate text-lg"></i> <span>切換回自然庭園背景</span>`;
+                    btnArToggle.classList.remove('bg-terracotta');
+                    btnArToggle.classList.add('bg-stone-800');
+                    showNotification("Web-AR 實境模式啟動！落羽松已投影在相機背景上", "fa-expand");
+                } catch (err) {
+                    showNotification("無法啟動相機。請確保提供鏡頭授權許可", "fa-triangle-exclamation");
+                    console.error("Camera error:", err);
+                }
+            } else {
+                // Turn off AR mode
+                if (webcamStream) {
+                    webcamStream.getTracks().forEach(track => track.stop());
+                }
+                webcam.classList.add('hidden');
+                arActiveBadge.classList.add('hidden');
+                renderer.setClearColor(0x0a160d, 1);
+                scene.background = new THREE.Color(0x0a160d);
+                
+                arActive = false;
+                btnArToggle.innerHTML = `<i class="fa-solid fa-mobile-screen-button text-lg"></i> <span>啟動相機 AR 投影</span>`;
+                btnArToggle.classList.remove('bg-stone-800');
+                btnArToggle.classList.add('bg-terracotta');
+                showNotification("已切換回純虛擬 3D 景觀渲染");
+            }
+        });
+
+        const canvas = document.getElementById('three-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a160d);
+        scene.fog = new THREE.FogExp2(0x0a160d, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+        camera.position.set(0, 3, 10);
+
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // Add soft lighting to simulate marsh woods
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+        scene.add(ambientLight);
+
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.4);
+        hemiLight.position.set(0, 20, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.2);
+        dirLight.position.set(5, 12, 4);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 25;
+        dirLight.shadow.camera.left = -5;
+        dirLight.shadow.camera.right = 5;
+        dirLight.shadow.camera.top = 5;
+        dirLight.shadow.camera.bottom = -5;
+        scene.add(dirLight);
+
+        // Ground marsh/pond simulation helper
+        const groundGeo = new THREE.PlaneGeometry(30, 30);
+        const groundMat = new THREE.MeshStandardMaterial({
+            color: 0x112215,
+            roughness: 0.9,
+            metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Water surface overlay for marsh look
+        const waterGeo = new THREE.PlaneGeometry(30, 30);
+        const waterMat = new THREE.MeshStandardMaterial({
+            color: 0x112a1d,
+            transparent: true,
+            opacity: 0.6,
+            roughness: 0.1,
+            metalness: 0.8
+        });
+        const water = new THREE.Mesh(waterGeo, waterMat);
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = -1.95;
+        scene.add(water);
+
+        const treeGroup = new THREE.Group();
+        scene.add(treeGroup);
+
+        // Master material for trunk
+        const trunkMat = new THREE.MeshStandardMaterial({
+            color: 0x422d25,
+            roughness: 0.9,
+            metalness: 0.05
+        });
+
+        // 1. Procedural Trunk Construction
+        const trunkHeight = 6.5;
+        const trunkRadiusBottom = 0.45;
+        const trunkRadiusTop = 0.05;
+        const trunkGeo = new THREE.CylinderGeometry(trunkRadiusTop, trunkRadiusBottom, trunkHeight, 10, 5);
+        // Offset origin point to bottom for easier scaling/rotation operations
+        trunkGeo.translate(0, trunkHeight / 2, 0);
+        
+        const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+        trunk.position.y = -2;
+        trunk.castShadow = true;
+        trunk.receiveShadow = true;
+        treeGroup.add(trunk);
+
+        // 2. Add signature "Breathing Knee Roots" (呼吸膝根)
+        // Bald cypress grows distinct cones upward from the marsh water level to access oxygen
+        const kneeRootsGroup = new THREE.Group();
+        treeGroup.add(kneeRootsGroup);
+
+        const kneeCount = 8;
+        const kneeRad = 1.1; // Distribution radius
+        for (let i = 0; i < kneeCount; i++) {
+            const kneeHeight = 0.2 + Math.random() * 0.4;
+            const kneeBaseRadius = 0.08 + Math.random() * 0.08;
+            const kneeGeo = new THREE.ConeGeometry(kneeBaseRadius, kneeHeight, 5);
+            kneeGeo.translate(0, kneeHeight/2, 0);
+            
+            const knee = new THREE.Mesh(kneeGeo, trunkMat);
+            // Distribute randomly in circle near base
+            const angle = (i / kneeCount) * Math.PI * 2 + (Math.random() * 0.4 - 0.2);
+            const dist = 0.45 + Math.random() * 0.5;
+            knee.position.x = Math.cos(angle) * dist;
+            knee.position.y = -2; // anchored to mud ground
+            knee.position.z = Math.sin(angle) * dist;
+            knee.rotation.x = (Math.random() - 0.5) * 0.25;
+            knee.rotation.z = (Math.random() - 0.5) * 0.25;
+            knee.castShadow = true;
+            kneeRootsGroup.add(knee);
+        }
+
+        // 3. Foliage structure generation
+        // Creates the feathery foliage stacked recursively in a conical form
+        const leafClusters = [];
+        const foliageMat = new THREE.MeshStandardMaterial({
+            color: 0x2e7d32,
+            roughness: 0.85,
+            metalness: 0.1,
+            side: THREE.DoubleSide
+        });
+
+        // Conical layer parameters to build a symmetrical cypress silhouette
+        const layers = 14;
+        for (let i = 0; i < layers; i++) {
+            const pct = i / layers;
+            // Height placement from lower trunk upwards
+            const yOffset = -0.5 + (pct * (trunkHeight - 1));
+            // Layer radius gets progressively narrower to make a conical tip
+            const layerRadius = 1.9 * (1.0 - (pct * 0.88));
+            const branchesInLayer = Math.max(6, Math.floor(12 * (1 - (pct * 0.5))));
+
+            for (let j = 0; j < branchesInLayer; j++) {
+                const angle = (j / branchesInLayer) * Math.PI * 2 + (i * 0.35); // offset angle for layered randomness
+                
+                // Create feathery branch plane
+                const bLength = layerRadius * (0.85 + Math.random() * 0.3);
+                const bWidth = bLength * 0.42;
+                const branchGeo = new THREE.PlaneGeometry(bLength, bWidth);
+                // Offset geometric center to parent stem coordinate system
+                branchGeo.translate(bLength / 2, 0, 0);
+
+                const branch = new THREE.Mesh(branchGeo, foliageMat.clone());
+                branch.position.set(0, yOffset - 2, 0);
+
+                // Orient branch outward and droop slightly
+                branch.rotation.y = angle;
+                branch.rotation.z = -0.22 - (Math.random() * 0.15); // gentle downwards slope mimicking feather weight
+                branch.castShadow = true;
+
+                treeGroup.add(branch);
+                leafClusters.push(branch);
+            }
+        }
+
+        const leafParticleCount = 60;
+        const particleGeo = new THREE.BoxGeometry(0.06, 0.02, 0.06);
+        const particleMat = new THREE.MeshBasicMaterial({
+            color: 0x2e7d32,
+            transparent: true,
+            opacity: 0.85
+        });
+
+        const particles = new THREE.Group();
+        scene.add(particles);
+
+        const particleData = [];
+        for (let i = 0; i < leafParticleCount; i++) {
+            const pMesh = new THREE.Mesh(particleGeo, particleMat.clone());
+            // Scatter starting heights above base
+            pMesh.position.set(
+                (Math.random() - 0.5) * 6,
+                -1 + Math.random() * 5,
+                (Math.random() - 0.5) * 6
+            );
+            particles.add(pMesh);
+            particleData.push({
+                mesh: pMesh,
+                speedY: 0.015 + Math.random() * 0.02,
+                speedX: (Math.random() - 0.3) * 0.012, // bias towards wind blowing direction
+                rotSpeedX: Math.random() * 0.06,
+                rotSpeedY: Math.random() * 0.06,
+                sineOffset: Math.random() * Math.PI * 2
+            });
+        }
+
+        // Dynamic Seasonal Color Interpolation Map
+        // Smooth transitions across standard web hex representations
+        function getSeasonColor(value) {
+            const spring = new THREE.Color(0x76b852); // Soft Fresh Green
+            const summer = new THREE.Color(0x1a5223); // Emerald Forest Green
+            const autumn = new THREE.Color(0xd35400); // Warm Golden-Amber Coppery Orange
+            const winter = new THREE.Color(0x8e3525); // Intense Rust Terracotta-Red
+
+            let outputColor = new THREE.Color();
+            
+            if (value < 33) {
+                // Spring to Summer
+                const factor = value / 33;
+                outputColor.lerpColors(spring, summer, factor);
+            } else if (value < 66) {
+                // Summer to Autumn
+                const factor = (value - 33) / 33;
+                outputColor.lerpColors(summer, autumn, factor);
+            } else {
+                // Autumn to Winter
+                const factor = (value - 66) / 34;
+                outputColor.lerpColors(autumn, winter, factor);
+            }
+            return outputColor;
+        }
+
+        // Apply sliders changes to components
+        function updateSeason(value) {
+            const currentFoliageColor = getSeasonColor(value);
+            
+            // Adjust material parameters of all feathery leaves
+            leafClusters.forEach(cluster => {
+                cluster.material.color.copy(currentFoliageColor);
+            });
+
+            // Adjust particle colors
+            particleData.forEach(p => {
+                p.mesh.material.color.copy(currentFoliageColor);
+            });
+
+            // Update Text UI Indicators
+            if (value < 20) {
+                seasonLabel.textContent = "春意嫩綠";
+                seasonLabel.className = "text-sm font-semibold text-emerald-400 bg-sand/10 px-2.5 py-0.5 rounded-md font-serif";
+                hudStatus.textContent = "Taxodium distichum (春芽抽新)";
+            } else if (value < 50) {
+                seasonLabel.textContent = "翠綠盛夏";
+                seasonLabel.className = "text-sm font-semibold text-emerald-700 bg-sand/10 px-2.5 py-0.5 rounded-md font-serif";
+                hudStatus.textContent = "Taxodium distichum (旺盛生長期)";
+            } else if (value < 80) {
+                seasonLabel.textContent = "金秋銅黃";
+                seasonLabel.className = "text-sm font-semibold text-amber-500 bg-sand/10 px-2.5 py-0.5 rounded-md font-serif";
+                hudStatus.textContent = "Taxodium distichum (落羽轉黃期)";
+            } else {
+                seasonLabel.textContent = "枯落紅褐";
+                seasonLabel.className = "text-sm font-semibold text-terracotta bg-sand/10 px-2.5 py-0.5 rounded-md font-serif";
+                hudStatus.textContent = "Taxodium distichum (冬令休眠落葉期)";
+            }
+        }
+
+        // Initialize to Summer
+        updateSeason(33);
+
+        // Slider input listener
+        seasonSlider.addEventListener('input', (e) => {
+            updateSeason(parseInt(e.target.value));
+        });
+
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let cameraRadius = 10;
+        let theta = 0; // Horizontal orbit angle
+        let phi = 0.3; // Vertical elevation angle
+
+        function updateCameraPosition() {
+            // Apply coordinates in Spherical system
+            camera.position.x = cameraRadius * Math.sin(theta) * Math.cos(phi);
+            camera.position.z = cameraRadius * Math.cos(theta) * Math.cos(phi);
+            camera.position.y = cameraRadius * Math.sin(phi) + 1; // offset target look slightly up
+            camera.lookAt(0, 0.8, 0);
+        }
+        updateCameraPosition();
+
+        // Mouse Down Event
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) { // left button
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+        });
+
+        // Mouse Move Event
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+
+            theta -= deltaX * 0.005;
+            phi += deltaY * 0.005;
+
+            // Restrict vertical elevation range to prevent flipping upside down
+            phi = Math.max(-0.1, Math.min(Math.PI/2.5, phi));
+
+            updateCameraPosition();
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        // Mouse Up Event
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // Mobile Touch Gestures Integration
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isDragging = true;
+                previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isDragging || e.touches.length !== 1) return;
+            const deltaX = e.touches[0].clientX - previousMousePosition.x;
+            const deltaY = e.touches[0].clientY - previousMousePosition.y;
+
+            theta -= deltaX * 0.008;
+            phi += deltaY * 0.008;
+            phi = Math.max(-0.1, Math.min(Math.PI/2.5, phi));
+
+            updateCameraPosition();
+            previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+
+        // Scroll Zoom Control
+        window.addEventListener('wheel', (e) => {
+            // Only capture scroll zoom if interacting over the canvas
+            if (e.target === canvas) {
+                cameraRadius += e.deltaY * 0.01;
+                cameraRadius = Math.max(3, Math.min(22, cameraRadius));
+                updateCameraPosition();
+            }
+        }, { passive: true });
+
+        // Auto Window Resize Handler
+        window.addEventListener('resize', () => {
+            const width = canvas.parentElement.clientWidth;
+            const height = canvas.parentElement.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        });
+
+        let clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsedTime = clock.getElapsedTime();
+
+            // 1. Simulating swaying movement of the branches based on wind sine/cosine waves
+            const sliderVal = parseInt(seasonSlider.value);
+            // More coppery/dry winter leaves sway with higher stiffness, green leaves with softer amplitude
+            const swayAmplitude = 0.025 + (sliderVal * 0.0001); 
+            const swaySpeed = 1.2 + (sliderVal * 0.005);
+
+            leafClusters.forEach((cluster, index) => {
+                // Slight variation per branch using its vertical coordinate and index offset
+                const phase = (cluster.position.y * 1.5) + (index * 0.1);
+                cluster.rotation.z = (-0.22 - (Math.random() * 0.01)) + Math.sin(elapsedTime * swaySpeed + phase) * swayAmplitude;
+            });
+
+            // Gentle trunk sway
+            trunk.rotation.z = Math.sin(elapsedTime * 0.8) * 0.006;
+
+            // 2. Animate falling leaves particles (Season based velocity adjustment)
+            // Winter setting drops leaves faster to represent severe season
+            const dropSpeedFactor = 1.0 + (sliderVal * 0.012); 
+            particles.position.x = Math.sin(elapsedTime * 0.5) * 0.15; // gentle crosswind shifting
+
+            particleData.forEach(p => {
+                p.mesh.position.y -= p.speedY * dropSpeedFactor;
+                // Add natural fluttering lateral swaying movement
+                p.mesh.position.x += Math.sin(elapsedTime * 1.5 + p.sineOffset) * 0.008;
+                
+                // Rotations in air
+                p.mesh.rotation.x += p.rotSpeedX;
+                p.mesh.rotation.y += p.rotSpeedY;
+
+                // Recycle particle once hitting bottom
+                if (p.mesh.position.y < -2.1) {
+                    p.mesh.position.y = 2.5 + Math.random() * 2;
+                    p.mesh.position.x = (Math.random() - 0.5) * 4.5;
+                    p.mesh.position.z = (Math.random() - 0.5) * 4.5;
+                }
+            });
+
+            // 3. Render
+            renderer.render(scene, camera);
+        }
+
+        // Initialize 3D Engine on Window Load
+        window.onload = function() {
+            animate();
+            // Show welcoming tutorial toast
+            showNotification("歡迎體驗落羽松 3D 空間！按住左鍵並拖動以旋轉大樹。", "fa-leaf");
+        };
+    </script>
+</body>
+</html>
